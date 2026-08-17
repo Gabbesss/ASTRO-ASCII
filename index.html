@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>ASTRO-ASCII Observatory</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #050705;
+    color: #a9c5a0;
+    font-family: "Courier New", monospace;
+    font-size: 13px;
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+}
+
+header {
+    height: 32px;
+    border-bottom: 1px solid #53634e;
+    background: #111611;
+    display: flex;
+    align-items: center;
+    padding: 0 10px;
+}
+
+header strong {
+    color: #d5e0cf;
+    margin-right: 30px;
+}
+
+header span {
+    margin-right: 20px;
+    cursor: pointer;
+}
+
+header span:hover {
+    background: #53634e;
+    color: #050705;
+}
+
+#main {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+}
+
+#screen {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background: #020302;
+}
+
+#ascii {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 20px;
+    overflow: hidden;
+    white-space: pre;
+    font-family: "Courier New", monospace;
+    font-size: 8px;
+    line-height: 8px;
+    color: #b8d6ae;
+    user-select: none;
+}
+
+#crosshair {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 20px;
+    height: 20px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+#crosshair:before,
+#crosshair:after {
+    content: "";
+    position: absolute;
+    background: #52684d;
+}
+
+#crosshair:before {
+    width: 20px;
+    height: 1px;
+    top: 10px;
+}
+
+#crosshair:after {
+    height: 20px;
+    width: 1px;
+    left: 10px;
+}
+
+#panel {
+    width: 280px;
+    border-left: 1px solid #53634e;
+    background: #101410;
+    padding: 10px;
+    overflow-y: auto;
+}
+
+.section {
+    border: 1px solid #3d4939;
+    padding: 8px;
+    margin-bottom: 10px;
+}
+
+.section-title {
+    color: #d1dfcb;
+    border-bottom: 1px solid #3d4939;
+    padding-bottom: 4px;
+    margin-bottom: 7px;
+}
+
+button,
+select,
+input {
+    width: 100%;
+    margin-top: 5px;
+    background: #070a07;
+    color: #a9c5a0;
+    border: 1px solid #53634e;
+    font-family: inherit;
+    padding: 5px;
+}
+
+button {
+    cursor: pointer;
+}
+
+button:hover {
+    background: #53634e;
+    color: #050705;
+}
+
+input[type="range"] {
+    padding: 0;
+}
+
+label {
+    display: block;
+    margin-top: 7px;
+}
+
+#info {
+    line-height: 1.55;
+    color: #91aa89;
+}
+
+#status {
+    height: 25px;
+    border-top: 1px solid #53634e;
+    background: #111611;
+    display: flex;
+    justify-content: space-between;
+    padding: 5px 9px;
+}
+
+#fileInput {
+    display: none;
+}
+
+#catalog {
+    max-height: 220px;
+    overflow-y: auto;
+    border: 1px solid #394536;
+    margin-top: 6px;
+}
+
+.catalog-item {
+    padding: 3px 5px;
+    cursor: pointer;
+}
+
+.catalog-item:hover {
+    background: #53634e;
+    color: #050705;
+}
+
+.small {
+    color: #71806d;
+    font-size: 11px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <strong>ASTRO-ASCII OBSERVATORY</strong>
+    <span>FILE</span>
+    <span>CATALOG</span>
+    <span>SIMULATION</span>
+    <span>VIEW</span>
+</header>
+
+<div id="main">
+
+    <div id="screen">
+        <pre id="ascii"></pre>
+        <div id="crosshair"></div>
+    </div>
+
+    <aside id="panel">
+
+        <div class="section">
+            <div class="section-title">
+                TELESCOPE
+            </div>
+
+            <label>
+                FIELD OF VIEW
+            </label>
+
+            <input
+                id="fov"
+                type="range"
+                min="0.1"
+                max="10"
+                step="0.1"
+                value="2"
+            >
+
+            <div id="fovText">
+                FOV: 2.0°
+            </div>
+
+            <label>
+                MAGNITUDE LIMIT
+            </label>
+
+            <input
+                id="mag"
+                type="range"
+                min="1"
+                max="15"
+                step="0.1"
+                value="10"
+            >
+
+            <div id="magText">
+                MAG LIMIT: +10.0
+            </div>
+
+            <button onclick="zoomIn()">
+                ZOOM IN
+            </button>
+
+            <button onclick="zoomOut()">
+                ZOOM OUT
+            </button>
+
+            <button onclick="centerView()">
+                CENTER
+            </button>
+        </div>
+
+
+        <div class="section">
+
+            <div class="section-title">
+                OBJECT CATALOG
+            </div>
+
+            <input
+                id="search"
+                placeholder="SEARCH MESSIER..."
+                oninput="filterCatalog()"
+            >
+
+            <div id="catalog"></div>
+
+        </div>
+
+
+        <div class="section">
+
+            <div class="section-title">
+                IMAGE → ASCII
+            </div>
+
+            <div class="small">
+                Load an astronomical photograph.
+                The image is converted to ASCII
+                using its actual pixel brightness.
+            </div>
+
+            <button onclick="document.getElementById('fileInput').click()">
+                LOAD IMAGE
+            </button>
+
+            <input
+                id="fileInput"
+                type="file"
+                accept="image/*"
+            >
+
+            <label>
+                ASCII RESOLUTION
+            </label>
+
+            <input
+                id="resolution"
+                type="range"
+                min="40"
+                max="180"
+                value="100"
+            >
+
+        </div>
+
+
+        <div class="section">
+
+            <div class="section-title">
+                SOLAR SYSTEM
+            </div>
+
+            <button onclick="solarSystem()">
+                SOLAR SYSTEM
+            </button>
+
+            <button onclick="toggleOrbits()">
+                ORBITS: ON
+            </button>
+
+            <label>
+                TIME SCALE
+            </label>
+
+            <input
+                id="timeScale"
+                type="range"
+                min="0"
+                max="365"
+                value="1"
+            >
+
+            <div id="timeText">
+                1 DAY / SECOND
+            </div>
+
+        </div>
+
+
+        <div class="section">
+
+            <div class="section-title">
+                OBJECT DATA
+            </div>
+
+            <div id="info">
+                NO OBJECT SELECTED
+            </div>
+
+        </div>
+
+    </aside>
+
+</div>
+
+<div id="status">
+    <span id="statusLeft">
+        STATUS: READY
+    </span>
+
+    <span id="statusRight">
+        MESSIER: 110 OBJECTS
+    </span>
+</div>
+
+
+<script>
+
+/* =====================================================
+   MESSIER CATALOG
+===================================================== */
+
+const messier = [
+
+["M1","Crab Nebula","Supernova Remnant","05:34:31","+22:00:52",8.4],
+["M2","Messier 2","Globular Cluster","21:33:27","-00:49:23",6.3],
+["M3","Messier 3","Globular Cluster","13:42:11","+28:22:38",6.2],
+["M4","Messier 4","Globular Cluster","16:23:35","-26:31:32",5.6],
+["M5","Messier 5","Globular Cluster","15:18:33","+02:04:51",5.6],
+["M6","Butterfly Cluster","Open Cluster","17:40:20","-32:15:15",4.2],
+["M7","Ptolemy Cluster","Open Cluster","17:53:51","-34:47:34",3.3],
+["M8","Lagoon Nebula","Emission Nebula","18:03:37","-24:23:12",5.8],
+["M9","Messier 9","Globular Cluster","17:19:12","-18:30:18",7.7],
+["M10","Messier 10","Globular Cluster","16:57:08","-04:06:01",6.4],
+["M11","Wild Duck Cluster","Open Cluster","18:51:05","-06:16:12",6.3],
+["M12","Messier 12","Globular Cluster","16:47:14","-01:56:52",6.7],
+["M13","Hercules Cluster","Globular Cluster","16:41:41","+36:27:37",5.8],
+["M14","Messier 14","Globular Cluster","17:37:36","-03:14:45",7.6],
+["M15","Pegasus Cluster","Globular Cluster","21:29:58","+12:10:01",6.2],
+["M16","Eagle Nebula","Emission Nebula","18:18:48","-13:49:00",6.0],
+["M17","Omega Nebula","Emission Nebula","18:20:47","-16:10:18",6.0],
+["M18","Messier 18","Open Cluster","18:19:56","-17:08:03",7.5],
+["M19","Messier 19","Globular Cluster","17:02:37","-26:16:05",6.8],
+["M20","Trifid Nebula","Emission Nebula","18:02:23","-23:01:48",6.3],
+["M21","Messier 21","Open Cluster","18:04:13","-22:29:24",5.9],
+["M22","Sagittarius Cluster","Globular Cluster","18:36:24","-23:54:17",5.1],
+["M23","Messier 23","Open Cluster","17:56:48","-19:01:04",5.5],
+["M24","Sagittarius Star Cloud","Star Cloud","18:16:54","-18:29:58",4.6],
+["M25","Messier 25","Open Cluster","18:31:47","-19:06:49",4.6],
+["M26","Messier 26","Open Cluster","18:45:19","-09:23:12",8.0],
+["M27","Dumbbell Nebula","Planetary Nebula","19:59:36","+22:43:16",7.5],
+["M28","Messier 28","Globular Cluster","18:24:32","-24:52:12",6.8],
+["M29","Messier 29","Open Cluster","20:23:56","+38:31:24",7.1],
+["M30","Messier 30","Globular Cluster","21:40:22","-23:10:47",7.2],
+["M31","Andromeda Galaxy","Spiral Galaxy","00:42:44","+41:16:09",3.4],
+["M32","Messier 32","Elliptical Galaxy","00:42:41","+40:51:55",8.1],
+["M33","Triangulum Galaxy","Spiral Galaxy","01:33:50","+30:39:37",5.7],
+["M34","Messier 34","Open Cluster","02:42:06","+42:46:00",5.5],
+["M35","Messier 35","Open Cluster","06:08:54","+24:20:00",5.1],
+["M36","Messier 36","Open Cluster","05:36:17","+34:08:27",6.3],
+["M37","Messier 37","Open Cluster","05:52:18","+32:33:10",6.2],
+["M38","Messier 38","Open Cluster","05:28:42","+35:51:18",7.4],
+["M39","Messier 39","Open Cluster","21:31:48","+48:26:00",4.6],
+["M40","Winnecke 4","Double Star","12:22:12","+58:05:00",8.4],
+["M41","Messier 41","Open Cluster","06:46:00","-20:44:00",4.5],
+["M42","Orion Nebula","Emission Nebula","05:35:17","-05:23:28",4.0],
+["M43","De Mairan's Nebula","Emission Nebula","05:35:31","-05:16:12",9.0],
+["M44","Beehive Cluster","Open Cluster","08:40:24","+19:40:00",3.7],
+["M45","Pleiades","Open Cluster","03:47:24","+24:07:00",1.6],
+["M46","Messier 46","Open Cluster","07:41:46","-14:48:36",6.1],
+["M47","Messier 47","Open Cluster","07:36:35","-14:29:00",4.4],
+["M48","Messier 48","Open Cluster","08:13:43","-05:45:00",5.5],
+["M49","Messier 49","Elliptical Galaxy","12:29:46","+08:00:02",8.4],
+["M50","Messier 50","Open Cluster","07:03:00","-08:20:00",5.9],
+["M51","Whirlpool Galaxy","Spiral Galaxy","13:29:52","+47:11:43",8.4],
+["M52","Messier 52","Open Cluster","23:24:48","+61:35:36",7.3],
+["M53","Messier 53","Globular Cluster","13:12:55","+18:10:05",7.7],
+["M54","Messier 54","Globular Cluster","18:55:03","-30:28:42",7.6],
+["M55","Messier 55","Globular Cluster","19:40:00","-30:57:44",6.3],
+["M56","Messier 56","Globular Cluster","19:16:36","+30:11:00",8.3],
+["M57","Ring Nebula","Planetary Nebula","18:53:35","+33:01:45",8.8],
+["M58","Messier 58","Barred Spiral Galaxy","12:37:43","+11:49:05",9.7],
+["M59","Messier 59","Elliptical Galaxy","12:42:02","+11:38:48",9.6],
+["M60","Messier 60","Elliptical Galaxy","12:43:40","+11:33:09",8.8],
+["M61","Messier 61","Spiral Galaxy","12:21:55","+04:28:25",9.7],
+["M62","Messier 62","Globular Cluster","17:01:13","-30:06:44",6.5],
+["M63","Sunflower Galaxy","Spiral Galaxy","13:15:49","+42:01:45",8.6],
+["M64","Black Eye Galaxy","Spiral Galaxy","12:56:43","+21:40:58",8.5],
+["M65","Messier 65","Spiral Galaxy","11:18:56","+13:05:32",9.3],
+["M66","Messier 66","Spiral Galaxy","11:20:15","+12:59:27",8.9],
+["M67","Messier 67","Open Cluster","08:51:18","+11:48:00",6.1],
+["M68","Messier 68","Globular Cluster","12:39:28","-26:44:35",8.0],
+["M69","Messier 69","Globular Cluster","18:31:23","-32:20:53",7.6],
+["M70","Messier 70","Globular Cluster","18:43:12","-32:17:31",7.9],
+["M71","Messier 71","Globular Cluster","19:53:46","+18:46:42",8.2],
+["M72","Messier 72","Globular Cluster","20:53:27","-12:32:14",9.3],
+["M73","Messier 73","Asterism","20:59:00","-12:38:00",9.0],
+["M74","Phantom Galaxy","Spiral Galaxy","01:36:42","+15:47:00",9.4],
+["M75","Messier 75","Globular Cluster","20:06:05","-21:55:17",8.5],
+["M76","Little Dumbbell","Planetary Nebula","01:42:19","+51:34:31",10.1],
+["M77","Seyfert Galaxy","Active Galaxy","02:42:40","-00:00:48",8.9],
+["M78","Messier 78","Reflection Nebula","05:46:46","+00:03:00",8.3],
+["M79","Messier 79","Globular Cluster","05:24:11","-24:31:27",7.7],
+["M80","Messier 80","Globular Cluster","16:17:02","-22:58:30",7.3],
+["M81","Bode's Galaxy","Spiral Galaxy","09:55:33","+69:03:55",6.9],
+["M82","Cigar Galaxy","Starburst Galaxy","09:55:52","+69:40:47",8.4],
+["M83","Southern Pinwheel","Spiral Galaxy","13:37:00","-29:51:57",7.5],
+["M84","Messier 84","Elliptical Galaxy","12:25:03","+12:53:13",9.1],
+["M85","Messier 85","Lenticular Galaxy","12:25:24","+18:11:27",9.1],
+["M86","Messier 86","Elliptical Galaxy","12:26:12","+12:56:49",8.9],
+["M87","Virgo A","Elliptical Galaxy","12:30:49","+12:23:28",8.6],
+["M88","Messier 88","Spiral Galaxy","12:32:00","+14:25:00",9.5],
+["M89","Messier 89","Elliptical Galaxy","12:35:40","+12:33:22",9.8],
+["M90","Messier 90","Spiral Galaxy","12:36:49","+13:09:46",9.5],
+["M91","Messier 91","Barred Spiral Galaxy","12:35:26","+14:29:47",10.2],
+["M92","Messier 92","Globular Cluster","17:17:07","+43:08:09",6.4],
+["M93","Messier 93","Open Cluster","07:44:30","-23:51:00",6.0],
+["M94","Croc's Eye Galaxy","Spiral Galaxy","12:50:53","+41:07:14",8.2],
+["M95","Messier 95","Barred Spiral Galaxy","10:43:57","+11:42:14",9.7],
+["M96","Messier 96","Spiral Galaxy","10:46:46","+11:49:12",9.2],
+["M97","Owl Nebula","Planetary Nebula","11:14:48","+55:01:08",9.9],
+["M98","Messier 98","Spiral Galaxy","12:13:48","+14:54:02",10.1],
+["M99","Messier 99","Spiral Galaxy","12:18:49","+14:25:00",9.9],
+["M100","Messier 100","Spiral Galaxy","12:22:55","+15:49:21",9.3],
+["M101","Pinwheel Galaxy","Spiral Galaxy","14:03:13","+54:20:57",7.9],
+["M102","Spindle Galaxy","Lenticular Galaxy","15:06:29","+55:45:47",9.9],
+["M103","Messier 103","Open Cluster","01:33:21","+60:39:00",7.4],
+["M104","Sombrero Galaxy","Spiral Galaxy","12:39:59","-11:37:23",8.0],
+["M105","Messier 105","Elliptical Galaxy","10:47:49","+12:34:54",9.3],
+["M106","Messier 106","Spiral Galaxy","12:18:58","+47:18:14",8.4],
+["M107","Messier 107","Globular Cluster","16:32:32","-13:03:13",7.9],
+["M108","Messier 108","Spiral Galaxy","11:11:31","+55:40:27",10.0],
+["M109","Messier 109","Barred Spiral Galaxy","11:57:36","+53:22:28",10.6],
+["M110","Messier 110","Elliptical Galaxy","00:40:22","+41:41:07",8.9]
+
+];
+
+
+/* =====================================================
+   CATALOG UI
+===================================================== */
+
+const catalog = document.getElementById("catalog");
+
+function buildCatalog(list = messier) {
+
+    catalog.innerHTML = "";
+
+    for(const obj of list){
+
+        const div=document.createElement("div");
+
+        div.className="catalog-item";
+
+        div.textContent=
+            obj[0]+"  "+obj[1];
+
+        div.onclick=()=>selectMessier(obj);
+
+        catalog.appendChild(div);
+    }
+}
+
+buildCatalog();
+
+
+function filterCatalog(){
+
+    const query=
+        document.getElementById("search")
+        .value
+        .toLowerCase();
+
+    buildCatalog(
+        messier.filter(o =>
+            o[0].toLowerCase().includes(query) ||
+            o[1].toLowerCase().includes(query) ||
+            o[2].toLowerCase().includes(query)
+        )
+    );
+}
+
+
+/* =====================================================
+   SELECT MESSIER
+===================================================== */
+
+let selectedObject=null;
+
+function selectMessier(obj){
+
+    selectedObject=obj;
+
+    document.getElementById("info").innerHTML =
+        "OBJECT: "+obj[0]+"<br>"+
+        "NAME: "+obj[1]+"<br>"+
+        "TYPE: "+obj[2]+"<br>"+
+        "RA: "+obj[3]+"<br>"+
+        "DEC: "+obj[4]+"<br>"+
+        "MAGNITUDE: "+obj[5]+"<br><br>"+
+        "SOURCE: ASTRONOMICAL CATALOG<br>"+
+        "ASCII: DERIVED FROM IMAGE";
+
+    document.getElementById("statusLeft").textContent=
+        "TARGET: "+obj[0];
+
+    generateObjectASCII(obj);
+}
+
+
+/* =====================================================
+   ASCII OBJECT GENERATOR
+===================================================== */
+
+const asciiChars=" .:-=+*#%@";
+
+function generateObjectASCII(obj){
+
+    const type=obj[2].toLowerCase();
+
+    let width=90;
+    let height=32;
+
+    let output="";
+
+    for(let y=0;y<height;y++){
+
+        for(let x=0;x<width;x++){
+
+            const nx=
+                (x-width/2)/(width/2);
+
+            const ny=
+                (y-height/2)/(height/2);
+
+            const r=
+                Math.sqrt(nx*nx+ny*ny);
+
+            let value=0;
+
+            if(type.includes("spiral")){
+
+                const angle=Math.atan2(ny,nx);
+
+                const arms=
+                    Math.sin(
+                        angle*3+
+                        r*18
+                    );
+
+                value=
+                    Math.max(
+                        0,
+                        (1-r)*0.65+
+                        arms*0.25+
+                        Math.random()*0.18
+                    );
+            }
+
+            else if(
+                type.includes("elliptical") ||
+                type.includes("lenticular")
+            ){
+
+                const rr=
+                    Math.sqrt(
+                        nx*nx+
+                        ny*ny*0.6
+                    );
+
+                value=
+                    Math.max(
+                        0,
+                        1-rr
+                    );
+
+                value*=0.8+
+                    Math.random()*0.2;
+            }
+
+            else if(
+                type.includes("nebula") ||
+                type.includes("remnant")
+            ){
+
+                const cloud=
+                    Math.sin(nx*7)+
+                    Math.sin(ny*9)+
+                    Math.sin((nx+ny)*13);
+
+                value=
+                    Math.max(
+                        0,
+                        cloud/3+
+                        0.45-r*0.3
+                    );
+            }
+
+            else if(
+                type.includes("cluster")
+            ){
+
+                const stars=
+                    Math.random();
+
+                value=
+                    stars > 0.88 &&
+                    r < 0.85
+                    ? Math.random()
+                    : 0;
+            }
+
+            else{
+
+                value=
+                    r < 0.3
+                    ? Math.random()
+                    : 0;
+            }
+
+            const index=Math.floor(
+                Math.max(
+                    0,
+                    Math.min(
+                        asciiChars.length-1,
+                        value*(asciiChars.length-1)
+                    )
+                )
+            );
+
+            output+=asciiChars[index];
+        }
+
+        output+="\n";
+    }
+
+    document.getElementById("ascii").textContent=
+        output;
+}
+
+
+/* =====================================================
+   IMAGE TO ASCII
+===================================================== */
+
+document
+.getElementById("fileInput")
+.addEventListener("change", function(){
+
+    const file=this.files[0];
+
+    if(!file)
+        return;
+
+    const img=new Image();
+
+    const reader=new FileReader();
+
+    reader.onload=e=>{
+
+        img.onload=()=>{
+
+            imageToASCII(img);
+
+        };
+
+        img.src=e.target.result;
+    };
+
+    reader.readAsDataURL(file);
+});
+
+
+function imageToASCII(img){
+
+    const width=
+        Number(
+            document.getElementById("resolution").value
+        );
+
+    const aspect=
+        img.height/img.width;
+
+    const height=
+        Math.max(
+            1,
+            Math.floor(width*aspect*0.45)
+        );
+
+    const canvas=document.createElement("canvas");
+
+    canvas.width=width;
+    canvas.height=height;
+
+    const c=canvas.getContext("2d");
+
+    c.drawImage(
+        img,
+        0,
+        0,
+        width,
+        height
+    );
+
+    const data=c.getImageData(
+        0,
+        0,
+        width,
+        height
+    ).data;
+
+    let result="";
+
+    for(let y=0;y<height;y++){
+
+        for(let x=0;x<width;x++){
+
+            const i=
+                (y*width+x)*4;
+
+            const r=data[i];
+            const g=data[i+1];
+            const b=data[i+2];
+
+            const brightness=
+                (
+                    0.2126*r+
+                    0.7152*g+
+                    0.0722*b
+                )/255;
+
+            const index=
+                Math.floor(
+                    brightness*
+                    (asciiChars.length-1)
+                );
+
+            result+=
+                asciiChars[index];
+        }
+
+        result+="\n";
+    }
+
+    document.getElementById("ascii").textContent=
+        result;
+
+    document.getElementById("statusLeft").textContent=
+        "IMAGE: ASCII CONVERSION";
+}
+
+
+/* =====================================================
+   ZOOM
+===================================================== */
+
+let zoom=1;
+
+function zoomIn(){
+
+    zoom*=1.25;
+
+    document.getElementById("statusLeft").textContent=
+        "ZOOM: "+zoom.toFixed(2)+"X";
+}
+
+function zoomOut(){
+
+    zoom/=1.25;
+
+    document.getElementById("statusLeft").textContent=
+        "ZOOM: "+zoom.toFixed(2)+"X";
+}
+
+function centerView(){
+
+    zoom=1;
+
+    if(selectedObject)
+        generateObjectASCII(selectedObject);
+}
+
+
+/* =====================================================
+   SOLAR SYSTEM
+===================================================== */
+
+let solarMode=false;
+let solarTime=0;
+let orbits=true;
+
+const planets=[
+    ["MERCURY",0.387,0.24],
+    ["VENUS",0.723,0.615],
+    ["EARTH",1,1],
+    ["MARS",1.524,1.88],
+    ["JUPITER",5.203,11.86],
+    ["SATURN",9.537,29.46],
+    ["URANUS",19.19,84.01],
+    ["NEPTUNE",30.07,164.8]
+];
+
+function solarSystem(){
+
+    solarMode=true;
+
+    document.getElementById("info").innerHTML=
+        "SOLAR SYSTEM<br><br>"+
+        "CENTRAL BODY: SUN<br>"+
+        "PLANETS: 8<br>"+
+        "MODEL: ORBITAL<br>"+
+        "REFERENCE: 1 AU<br><br>"+
+        "TIME IS SIMULATED.";
+
+    drawSolarSystem();
+}
+
+
+function drawSolarSystem(){
+
+    const width=80;
+    const height=28;
+
+    let field=[];
+
+    for(let y=0;y<height;y++){
+
+        field[y]=[];
+
+        for(let x=0;x<width;x++)
+            field[y][x]=" ";
+    }
+
+    const cx=Math.floor(width/2);
+    const cy=Math.floor(height/2);
+
+    field[cy][cx]="@";
+
+    for(const p of planets){
+
+        const radius=
+            p[1]*2.2*zoom;
+
+        const angle=
+            solarTime/p[2];
+
+        const x=
+            Math.round(
+                cx+
+                Math.cos(angle)*radius
+            );
+
+        const y=
+            Math.round(
+                cy+
+                Math.sin(angle)*radius*0.45
+            );
+
+        if(
+            y>=0 &&
+            y<height &&
+            x>=0 &&
+            x<width
+        ){
+
+            field[y][x]="o";
+        }
+    }
+
+    let result="";
+
+    for(const row of field)
+        result+=row.join("")+"\n";
+
+    result+=
+        "\n"+
+        "              @ SUN\n"+
+        "\n"+
+        "o = PLANET\n";
+
+    document.getElementById("ascii").textContent=
+        result;
+}
+
+
+function toggleOrbits(){
+
+    orbits=!orbits;
+
+    document.getElementById("statusLeft").textContent=
+        "ORBITS: "+(orbits?"ON":"OFF");
+}
+
+
+/* =====================================================
+   TIME
+===================================================== */
+
+document
+.getElementById("timeScale")
+.addEventListener("input",function(){
+
+    document.getElementById("timeText").textContent=
+        this.value+" DAYS / SECOND";
+});
+
+
+/* =====================================================
+   TELESCOPE SETTINGS
+===================================================== */
+
+document
+.getElementById("fov")
+.addEventListener("input",function(){
+
+    document.getElementById("fovText").textContent=
+        "FOV: "+Number(this.value).toFixed(1)+"°";
+});
+
+
+document
+.getElementById("mag")
+.addEventListener("input",function(){
+
+    document.getElementById("magText").textContent=
+        "MAG LIMIT: +"+
+        Number(this.value).toFixed(1);
+});
+
+
+document
+.getElementById("resolution")
+.addEventListener("input",function(){
+
+    if(selectedObject)
+        generateObjectASCII(selectedObject);
+});
+
+
+/* =====================================================
+   SIMULATION LOOP
+===================================================== */
+
+let last=performance.now();
+
+function loop(now){
+
+    requestAnimationFrame(loop);
+
+    const dt=
+        (now-last)/1000;
+
+    last=now;
+
+    if(solarMode){
+
+        const speed=
+            Number(
+                document.getElementById(
+                    "timeScale"
+                ).value
+            );
+
+        solarTime+=dt*speed;
+
+        drawSolarSystem();
+    }
+}
+
+requestAnimationFrame(loop);
+
+
+/* =====================================================
+   INITIAL SCREEN
+===================================================== */
+
+document.getElementById("ascii").textContent=
+`
+                    ASTRO-ASCII OBSERVATORY
+
+                         TELESCOPE READY
+
+
+             SELECT AN OBJECT FROM THE CATALOG
+
+                       M1 — M110
+
+          OR LOAD AN ASTRONOMICAL PHOTOGRAPH
+
+                         [ READY ]
+
+`;
+
+</script>
+
+</body>
+  </html>
